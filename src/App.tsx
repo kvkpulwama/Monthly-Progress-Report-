@@ -31,6 +31,9 @@ import {
   Lock,
   FileSpreadsheet,
   Printer,
+  FilePlus2,
+  BookOpen,
+  ExternalLink,
 } from 'lucide-react';
 import {
   auth,
@@ -509,26 +512,27 @@ function MainPortal() {
         )}
 
         <div className="flex-1 lg:pl-60 flex flex-col min-w-0">
-          <header className="h-14 bg-white border-b border-[#e2e5e2] px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-10 no-print">
+          <header className="h-14 bg-gradient-to-r from-[#0b351c] via-[#14532d] to-[#114226] border-b border-[#0a2a16] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_6px_18px_-6px_rgba(11,53,28,0.45)] px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-10 no-print">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open menu"
-                className="lg:hidden p-1.5 text-[#535e58]"
+                className="lg:hidden p-1.5 text-white/90 hover:text-white rounded-md hover:bg-white/10 transition-colors"
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <div className="text-xs text-[#6b756f] truncate">
-                Admin <span className="mx-1.5">/</span>
-                <span className="text-[#151b18] font-medium">{activeLabel}</span>
+              <div className="text-xs text-white/75 truncate">
+                Admin <span className="mx-1.5 text-white/40">/</span>
+                <span className="text-white font-semibold">{activeLabel}</span>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setPublicView('submit')}
-              className="text-xs font-medium text-[#535e58] hover:text-[#151b18] whitespace-nowrap cursor-pointer"
+              className="group inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-white/12 border border-white/25 rounded-md shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] transition-all duration-150 hover:bg-white hover:text-[#14532d] hover:border-white hover:-translate-y-0.5 hover:shadow-[0_6px_14px_rgba(0,0,0,0.24)] active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 whitespace-nowrap shrink-0 cursor-pointer"
             >
+              <ExternalLink className="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:scale-110" />
               View Public Form
             </button>
           </header>
@@ -651,52 +655,54 @@ function MainPortal() {
   return (
     <div className="min-h-screen bg-[#f7f8f7] text-[#151b18] flex flex-col">
       {/* Simple Clean Menu Header */}
-      <header className="sticky top-0 z-30 bg-white border-b border-[#e2e5e2] no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-6">
+      <header className="sticky top-0 z-30 bg-gradient-to-r from-[#0b351c] via-[#14532d] to-[#114226] border-b border-[#0a2a16] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_24px_-8px_rgba(11,53,28,0.5)] no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-6">
           <button
             type="button"
             onClick={() => setPublicView('submit')}
-            className="text-base font-bold tracking-tight text-[#14532d] whitespace-nowrap shrink-0 cursor-pointer"
+            className="text-lg font-bold tracking-tight text-white drop-shadow-xs hover:text-[#dcfce7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             KVK Pulwama
           </button>
 
-          <nav className="flex items-center gap-1 sm:gap-2 overflow-x-auto">
+          <nav className="flex items-center gap-2 sm:gap-3 overflow-x-auto py-1">
             <button
               type="button"
               onClick={() => setPublicView('submit')}
-              className={`px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`group inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-md border transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:translate-y-0 ${
                 publicView === 'submit'
-                  ? 'bg-[#edf3ef] text-[#14532d]'
-                  : 'text-[#535e58] hover:text-[#151b18] hover:bg-[#f4f6f4]'
+                  ? 'bg-white text-[#14532d] border-white shadow-[0_3px_12px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.28)]'
+                  : 'bg-white/12 text-white border-white/25 backdrop-blur-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-white hover:text-[#14532d] hover:border-white hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.24)]'
               }`}
             >
-              Submit Monthly Progress Report
+              <FilePlus2 className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:scale-110" />
+              <span>Submit Monthly Progress Report</span>
             </button>
             <button
               type="button"
               onClick={() => setPublicView('format')}
-              className={`px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`group inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-md border transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:translate-y-0 ${
                 publicView === 'format'
-                  ? 'bg-[#edf3ef] text-[#14532d]'
-                  : 'text-[#535e58] hover:text-[#151b18] hover:bg-[#f4f6f4]'
+                  ? 'bg-white text-[#14532d] border-white shadow-[0_3px_12px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.28)]'
+                  : 'bg-white/12 text-white border-white/25 backdrop-blur-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-white hover:text-[#14532d] hover:border-white hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.24)]'
               }`}
             >
-              Report Format
+              <BookOpen className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:scale-110" />
+              <span>Report Format</span>
             </button>
           </nav>
 
           <button
             type="button"
             onClick={() => setPublicView('admin')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`group inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-md border transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:translate-y-0 ${
               publicView === 'admin'
-                ? 'bg-[#14532d] text-white border-[#14532d]'
-                : 'bg-white text-[#151b18] border-[#d5dad5] hover:bg-[#f2f4f2]'
+                ? 'bg-[#fef3c7] text-[#78350f] border-[#fde68a] shadow-[0_3px_12px_rgba(0,0,0,0.24)] hover:bg-[#fde68a] hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.28)]'
+                : 'bg-[#0a2a16]/75 text-white border-white/30 backdrop-blur-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] hover:bg-white hover:text-[#14532d] hover:border-white hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.26)]'
             }`}
           >
-            <Lock className="w-3.5 h-3.5" />
-            Admin
+            <Lock className="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:scale-110" />
+            <span>Admin</span>
           </button>
         </div>
       </header>
