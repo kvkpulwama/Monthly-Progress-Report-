@@ -1,0 +1,6 @@
+{
+  "name": "KVK Pulwama MPR Portal",
+  "description": "Online Monthly Progress Report submission portal, tracking dashboard, automated email reminders, and Excel/CSV archive for KVK Pulwama scientists.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

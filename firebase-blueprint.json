@@ -1,0 +1,351 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized Programme Coordinator or admin account.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile for a signed-in KVK scientist or coordinator.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150
+        },
+        "discipline": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "designation": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["scientist"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "discipline", "role", "createdAt", "updatedAt"]
+    },
+    "Scientist": {
+      "title": "Scientist",
+      "description": "Roster record for a KVK Pulwama scientist used for tracking monthly compliance and reminders.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150
+        },
+        "discipline": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "designation": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "email", "discipline", "active", "createdAt", "updatedAt"]
+    },
+    "MonthlyReport": {
+      "title": "MonthlyReport",
+      "description": "Complete 15-section KVK Pulwama Monthly Progress Report submitted by a scientist for a specific year and month.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "scientistName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "discipline": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "year": {
+          "type": "integer"
+        },
+        "month": {
+          "type": "integer"
+        },
+        "periodKey": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}$",
+          "maxLength": 7
+        },
+        "periodLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "submissionDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "submitted", "reviewed", "returned"]
+        },
+        "adminRemark": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "summaryMetrics": {
+          "type": "object"
+        },
+        "sections": {
+          "type": "object"
+        },
+        "submittedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerEmail",
+        "scientistName",
+        "discipline",
+        "year",
+        "month",
+        "periodKey",
+        "periodLabel",
+        "submissionDate",
+        "status",
+        "summaryMetrics",
+        "sections",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReminderConfig": {
+      "title": "ReminderConfig",
+      "description": "Monthly automated email reminder schedule and message template configuration.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "firstReminderDay": {
+          "type": "integer"
+        },
+        "secondReminderDay": {
+          "type": "integer"
+        },
+        "deadlineDay": {
+          "type": "integer"
+        },
+        "sendHourIst": {
+          "type": "integer"
+        },
+        "senderName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "replyToEmail": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "subjectTemplate": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "bodyTemplate": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "enabled",
+        "firstReminderDay",
+        "secondReminderDay",
+        "deadlineDay",
+        "sendHourIst",
+        "senderName",
+        "subjectTemplate",
+        "bodyTemplate",
+        "updatedAt"
+      ]
+    },
+    "ReminderLog": {
+      "title": "ReminderLog",
+      "description": "Audit log of automated and manual reminder notifications dispatched to scientists.",
+      "type": "object",
+      "properties": {
+        "periodKey": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}$",
+          "maxLength": 7
+        },
+        "periodLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "recipientName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "recipientEmail": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "deliveryMode": {
+          "type": "string",
+          "enum": ["smtp", "mailto", "copy"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["sent", "failed", "drafted"]
+        },
+        "triggerType": {
+          "type": "string",
+          "enum": ["manual", "bulk_pending", "automated"]
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "errorMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "periodKey",
+        "periodLabel",
+        "recipientName",
+        "recipientEmail",
+        "deliveryMode",
+        "status",
+        "triggerType",
+        "subject",
+        "createdBy",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Admin accounts authorized to review all reports, manage scientist roster, and trigger reminders."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles storing discipline and contact metadata."
+    },
+    "/scientists/{scientistId}": {
+      "schema": { "$ref": "#/entities/Scientist" },
+      "description": "Master directory of KVK Pulwama scientists for monthly compliance tracking."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/MonthlyReport" },
+      "description": "Monthly Progress Reports stored per scientist per year-month period."
+    },
+    "/reminderConfigs/{configId}": {
+      "schema": { "$ref": "#/entities/ReminderConfig" },
+      "description": "Monthly reminder scheduling and email template settings."
+    },
+    "/reminderLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ReminderLog" },
+      "description": "Log of sent and drafted reminders per reporting period."
+    }
+  }
+}
