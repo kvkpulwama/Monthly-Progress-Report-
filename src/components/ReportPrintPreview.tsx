@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Printer, FileSpreadsheet, CheckCircle2, RotateCcw } from 'lucide-react';
+import { X, Printer, FileSpreadsheet, FileDown, CheckCircle2, RotateCcw } from 'lucide-react';
 import { MonthlyReport, Beneficiaries } from '../types/mpr';
 import {
   calcBeneficiaryTotals,
@@ -7,6 +7,7 @@ import {
   emptyBeneficiaries,
 } from '../lib/mprHelpers';
 import { exportReportsToExcel } from '../lib/exporters';
+import { exportConsolidatedReportToPdf } from '../lib/pdfExporter';
 
 interface ReportPrintPreviewProps {
   report: MonthlyReport;
@@ -101,10 +102,29 @@ export const ReportPrintPreview: React.FC<ReportPrintPreviewProps> = ({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#14532d] text-white rounded-md hover:bg-[#0f3f22] whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#d5dad5] bg-white text-[#151b18] rounded-md hover:bg-[#f2f4f2] whitespace-nowrap cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
-              Print / PDF
+              Print
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                exportConsolidatedReportToPdf({
+                  reports: [report],
+                  periodTitle: report.periodLabel,
+                  fileName: `${report.scientistName}_${report.periodKey}_MPR`,
+                  showCoverLetter: false,
+                  letterRef: '',
+                  letterDate: report.submissionDate,
+                  headName: '',
+                  headTitle: '',
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#14532d] text-white rounded-md hover:bg-[#0f3f22] whitespace-nowrap cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              Save PDF
             </button>
             <button
               type="button"

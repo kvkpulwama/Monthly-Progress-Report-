@@ -214,11 +214,12 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(scientistId);
     }
 
-    // Reports: Public create-only submission for scientists (no Google sign-in needed).
-    // Strictly Admin-only for reading, listing, reviewing, updating, and deleting.
+    // Reports: Public create-only submission for scientists and live read for
+    // Dashboard, Consolidated Report, and Archive views.
+    // Strictly Admin-only for reviewing, updating, and deleting.
     match /reports/{reportId} {
-      allow get: if isValidId(reportId) && isAdmin();
-      allow list: if isAdmin();
+      allow get: if isValidId(reportId);
+      allow list: if true;
       allow create: if isValidId(reportId) &&
         isValidReport(incoming()) &&
         incoming().status == 'submitted' &&

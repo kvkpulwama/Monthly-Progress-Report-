@@ -12,6 +12,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
@@ -70,8 +71,9 @@ import { ScientistsView } from './components/ScientistsView';
 import { ReportPrintPreview } from './components/ReportPrintPreview';
 import { ReportFormatView } from './components/ReportFormatView';
 import { ConsolidatedReportView } from './components/ConsolidatedReportView';
+import { AdminAuthCard } from './components/AdminAuthCard';
 
-type PublicView = 'submit' | 'format' | 'admin';
+type PublicView = 'dashboard' | 'submit' | 'format' | 'consolidated' | 'archive' | 'admin';
 type AdminTab = 'dashboard' | 'consolidated' | 'archive' | 'reminders' | 'scientists' | 'form';
 
 function isAdminUrl(): boolean {
@@ -98,13 +100,13 @@ function clearAdminFromUrl(): void {
 function MainPortal() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [authRefresh, setAuthRefresh] = useState(0);
   const [authError, setAuthError] = useState('');
   const [signingIn, setSigningIn] = useState(false);
 
-  // Simple top-level window navigation (no Google login required to submit or view format!)
-  // Admin sign-in is hidden from public navigation and accessed directly via #admin, ?admin, or /admin.
+  // Dashboard is the default first page. Admin workspace is accessed via the top lock icon or #admin.
   const [publicView, setPublicView] = useState<PublicView>(() =>
-    isAdminUrl() ? 'admin' : 'submit'
+    isAdminUrl() ? 'admin' : 'dashboard'
   );
   const [adminTab, setAdminTab] = useState<AdminTab>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -119,8 +121,10 @@ function MainPortal() {
     return Array.from(set).sort((a, b) => b - a);
   }, [now]);
 
-  // Admin-only Firestore collections
+  // Live Firestore reports (shared with Dashboard, Consolidated Report, and Archive)
   const [reports, setReports] = useState<MonthlyReport[]>([]);
+  const [loadingReports, setLoadingReports] = useState(true);
+  // Admin-only Firestore collections
   const [scientists, setScientists] = useState<Scientist[]>([]);
   const [reminderConfig, setReminderConfig] = useState<ReminderConfig | null>(null);
   const [reminderLogs, setReminderLogs] = useState<ReminderLog[]>([]);
@@ -139,7 +143,20 @@ function MainPortal() {
   const [previewReport, setPreviewReport] = useState<MonthlyReport | null>(null);
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const isAdmin = isCoordinatorEmail(user?.email, user?.emailVerified);
+  const isAdmin = useMemo(() => {
+    void authRefresh;
+    const email = auth.currentUser?.email ?? user?.email;
+    const verified = auth.currentUser?.emailVerified ?? user?.emailVerified;
+    return isCoordinatorEmail(email, verified);
+  }, [user, authRefresh]);
+
+  const handleVerifiedRefresh = async () => {
+    if (!auth.currentUser) return;
+    await auth.currentUser.reload();
+    await auth.currentUser.getIdToken(true);
+    setUser(auth.currentUser);
+    setAuthRefresh((n) => n + 1);
+  };
 
   const showToast = useCallback((type: 'ok' | 'err', text: string) => {
     setToast({ type, text });
@@ -168,17 +185,33 @@ function MainPortal() {
     };
   }, []);
 
+  // Live real-time subscription to submitted reports so Dashboard, Consolidated Report,
+  // and Year/Month Archive update automatically whenever a scientist submits.
+  useEffect(() => {
+    setLoadingReports(true);
+    const reportsQuery = query(collection(db, 'reports'), limit(500));
+    const unsubscribe = onSnapshot(
+      reportsQuery,
+      (snap) => {
+        setReports(
+          snap.docs.map((d) => ({
+            ...(d.data() as Omit<MonthlyReport, 'id'>),
+            id: d.id,
+          }))
+        );
+        setLoadingReports(false);
+      },
+      (err) => {
+        setLoadingReports(false);
+        handleFirestoreError(err, OperationType.LIST, 'reports');
+      }
+    );
+    return unsubscribe;
+  }, []);
+
   const loadAdminData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const repSnap = await getDocs(query(collection(db, 'reports'), limit(500)));
-      setReports(
-        repSnap.docs.map((d) => ({
-          ...(d.data() as Omit<MonthlyReport, 'id'>),
-          id: d.id,
-        }))
-      );
-
       const sciSnap = await getDocs(query(collection(db, 'scientists'), limit(150)));
       setScientists(
         sciSnap.docs.map((d) => ({
@@ -200,7 +233,7 @@ function MainPortal() {
         }))
       );
     } catch (err) {
-      handleFirestoreError(err, OperationType.LIST, 'reports');
+      handleFirestoreError(err, OperationType.LIST, 'scientists');
     } finally {
       setLoadingData(false);
     }
@@ -210,7 +243,6 @@ function MainPortal() {
     if (authReady && user && isAdmin) {
       loadAdminData();
     } else {
-      setReports([]);
       setScientists([]);
       setReminderLogs([]);
       setReminderConfig(null);
@@ -222,7 +254,9 @@ function MainPortal() {
     setAuthError('');
     try {
       await signInWithPopup(auth, googleProvider);
-      setPublicView('admin');
+      setPublicView((curr) =>
+        curr === 'dashboard' || curr === 'consolidated' || curr === 'archive' ? curr : 'admin'
+      );
       setAdminTab('dashboard');
     } catch (err) {
       setAuthError(
@@ -236,7 +270,7 @@ function MainPortal() {
   const handleSignOut = async () => {
     await signOut(auth);
     clearAdminFromUrl();
-    setPublicView('submit');
+    setPublicView('dashboard');
   };
 
   const resetForm = () => {
@@ -707,52 +741,98 @@ function MainPortal() {
     <div className="min-h-screen bg-[#f7f8f7] text-[#151b18] flex flex-col">
       {/* Simple Clean Menu Header */}
       <header className="sticky top-0 z-30 bg-gradient-to-r from-[#0b351c] via-[#14532d] to-[#114226] border-b border-[#0a2a16] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_24px_-8px_rgba(11,53,28,0.5)] no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-4">
           <button
             type="button"
-            onClick={() => setPublicView('submit')}
-            className="text-lg font-bold tracking-tight text-white drop-shadow-xs hover:text-[#dcfce7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => setPublicView('dashboard')}
+            className="text-base sm:text-lg font-bold tracking-tight text-white drop-shadow-xs hover:text-[#dcfce7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             KVK Pulwama
           </button>
 
-          <nav className="flex items-center gap-2 sm:gap-3 overflow-x-auto py-1">
-            <button
-              type="button"
-              onClick={() => setPublicView('submit')}
-              className={`group inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-md border transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:translate-y-0 ${
-                publicView === 'submit'
-                  ? 'bg-white text-[#14532d] border-white shadow-[0_3px_12px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.28)]'
-                  : 'bg-white/12 text-white border-white/25 backdrop-blur-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-white hover:text-[#14532d] hover:border-white hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.24)]'
-              }`}
-            >
-              <FilePlus2 className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:scale-110" />
-              <span>Submit Monthly Progress Report</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setPublicView('format')}
-              className={`group inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-md border transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:translate-y-0 ${
-                publicView === 'format'
-                  ? 'bg-white text-[#14532d] border-white shadow-[0_3px_12px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.28)]'
-                  : 'bg-white/12 text-white border-white/25 backdrop-blur-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-white hover:text-[#14532d] hover:border-white hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.24)]'
-              }`}
-            >
-              <BookOpen className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:scale-110" />
-              <span>Report Format</span>
-            </button>
-          </nav>
+          <div className="flex items-center gap-2 min-w-0">
+            <nav className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto py-1">
+              {(
+                [
+                  {
+                    id: 'dashboard' as PublicView,
+                    label: 'Dashboard',
+                    fullLabel: 'Dashboard',
+                    icon: LayoutDashboard,
+                  },
+                  {
+                    id: 'submit' as PublicView,
+                    label: 'Submit Report',
+                    fullLabel: 'Submit Monthly Progress Report',
+                    icon: FilePlus2,
+                  },
+                  {
+                    id: 'format' as PublicView,
+                    label: 'Report Format',
+                    fullLabel: 'Report Format',
+                    icon: BookOpen,
+                  },
+                  {
+                    id: 'consolidated' as PublicView,
+                    label: 'Consolidated Report',
+                    fullLabel: 'Consolidated Monthly Progress Report',
+                    icon: Layers,
+                  },
+                  {
+                    id: 'archive' as PublicView,
+                    label: 'Year/Month Archive',
+                    fullLabel: 'Year-Wise & Month-Wise Archive',
+                    icon: Archive,
+                  },
+                ] as const
+              ).map((item) => {
+                const Icon = item.icon;
+                const active = publicView === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    title={item.fullLabel}
+                    onClick={() => setPublicView(item.id)}
+                    className={`group inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-md border transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:translate-y-0 ${
+                      active
+                        ? 'bg-white text-[#14532d] border-white shadow-[0_3px_12px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.28)]'
+                        : 'bg-white/12 text-white border-white/25 backdrop-blur-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-white hover:text-[#14532d] hover:border-white hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.24)]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:scale-110" />
+                    <span className={item.id === 'submit' ? 'hidden xl:inline' : ''}>
+                      {item.id === 'submit' ? item.fullLabel : item.label}
+                    </span>
+                    {item.id === 'submit' && (
+                      <span className="xl:hidden">{item.label}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
 
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setPublicView('admin')}
-              className="group inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-md border transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:translate-y-0 bg-[#fef3c7] text-[#78350f] border-[#fde68a] shadow-[0_3px_12px_rgba(0,0,0,0.24)] hover:bg-[#fde68a] hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.28)]"
-            >
-              <Lock className="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:scale-110" />
-              <span>Admin</span>
-            </button>
-          )}
+            <div className="relative group shrink-0">
+              <button
+                type="button"
+                aria-label="Admin"
+                onClick={() => setPublicView('admin')}
+                className={`inline-flex items-center justify-center w-9 h-9 rounded-md border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:translate-y-0 ${
+                  publicView === 'admin'
+                    ? 'bg-white text-[#14532d] border-white shadow-[0_3px_12px_rgba(0,0,0,0.24)]'
+                    : 'bg-white/10 text-white/85 border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] hover:bg-white hover:text-[#14532d] hover:border-white hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.24)]'
+                }`}
+              >
+                <Lock className="w-4 h-4 transition-transform duration-150 group-hover:scale-110" />
+              </button>
+              <span
+                role="tooltip"
+                className="pointer-events-none absolute top-full right-0 mt-1.5 px-2 py-1 rounded bg-[#0f172a] text-white text-[11px] font-medium whitespace-nowrap opacity-0 translate-y-1 transition-all duration-150 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0 shadow-md z-40"
+              >
+                Admin
+              </span>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -842,64 +922,89 @@ function MainPortal() {
           )
         ) : publicView === 'format' ? (
           <ReportFormatView onStartSubmit={() => setPublicView('submit')} />
+        ) : publicView === 'dashboard' ? (
+          loadingReports && reports.length === 0 ? (
+            <div className="bg-white border border-[#e2e5e2] rounded-lg p-12 text-center text-sm text-[#535e58]">
+              Loading submitted reports...
+            </div>
+          ) : (
+            <DashboardView
+              reports={reports}
+              scientists={scientists}
+              year={selectedYear}
+              month={selectedMonth}
+              onChangePeriod={(y, m) => {
+                setSelectedYear(y);
+                setSelectedMonth(m);
+              }}
+              availableYears={availableYears}
+              isAdmin={isAdmin}
+              publicDashboard
+              userEmail={user?.email || ''}
+              onOpenForm={() => setPublicView('submit')}
+              onPreviewReport={setPreviewReport}
+              onGoToReminders={() => {
+                setPublicView('admin');
+                setAdminTab('reminders');
+              }}
+            />
+          )
+        ) : publicView === 'consolidated' ? (
+          loadingReports && reports.length === 0 ? (
+            <div className="bg-white border border-[#e2e5e2] rounded-lg p-12 text-center text-sm text-[#535e58]">
+              Loading submitted reports...
+            </div>
+          ) : (
+            <ConsolidatedReportView
+              reports={reports}
+              year={selectedYear}
+              month={selectedMonth}
+              availableYears={availableYears}
+              onChangePeriod={(y, m) => {
+                setSelectedYear(y);
+                setSelectedMonth(m);
+              }}
+              onPreviewReport={setPreviewReport}
+            />
+          )
+        ) : publicView === 'archive' ? (
+          loadingReports && reports.length === 0 ? (
+            <div className="bg-white border border-[#e2e5e2] rounded-lg p-12 text-center text-sm text-[#535e58]">
+              Loading submitted reports...
+            </div>
+          ) : (
+            <ArchiveView
+              reports={reports}
+              scientists={scientists}
+              availableYears={availableYears}
+              isAdmin={isAdmin}
+              onPreviewReport={setPreviewReport}
+              onDeleteReport={handleDeleteReport}
+            />
+          )
         ) : (
-          <div className="max-w-md mx-auto bg-white border border-[#e2e5e2] rounded-lg p-8 mt-10 space-y-5">
-            <div className="space-y-1">
-              <h1 className="text-lg font-semibold text-[#151b18]">
-                Admin Portal Sign-In
-              </h1>
-              <p className="text-xs text-[#535e58] leading-relaxed">
-                Scientists do not need to sign in to submit reports. Sign in with the authorized Programme Coordinator account to view, filter month-wise and year-wise, export Excel/CSV, and send reminders.
-              </p>
-            </div>
-            {user && !isAdmin && (
-              <div className="text-xs text-[#92400e] bg-[#fffbeb] border border-[#f59e0b]/40 rounded-md px-3 py-2.5">
-                Signed in as <strong>{user.email}</strong>, which does not have coordinator access. Please sign in with the authorized Programme Coordinator account.
-              </div>
-            )}
-            {authError && (
-              <div className="text-xs text-[#b91c1c] bg-[#fef2f2] border border-[#dc2626]/30 rounded-md px-3 py-2">
-                {authError}
-              </div>
-            )}
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                disabled={signingIn}
-                onClick={handleAdminSignIn}
-                className="w-full py-2.5 px-4 text-sm font-semibold bg-[#14532d] text-white rounded-md hover:bg-[#0f3f22] disabled:opacity-50 cursor-pointer"
-              >
-                {signingIn ? 'Signing in...' : 'Sign in with Coordinator Google Account'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  clearAdminFromUrl();
-                  setPublicView('submit');
-                }}
-                className="w-full py-2 px-4 text-xs font-medium border border-[#d5dad5] rounded-md text-[#535e58] hover:bg-[#f4f6f4] cursor-pointer"
-              >
-                Back to Report Form
-              </button>
-              {user && !isAdmin && (
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="w-full py-2 px-4 text-xs font-medium border border-[#d5dad5] rounded-md text-[#535e58] hover:bg-[#f4f6f4] cursor-pointer"
-                >
-                  Sign out
-                </button>
-              )}
-            </div>
-          </div>
+          <AdminAuthCard
+            user={user}
+            isAdmin={isAdmin}
+            signingInGoogle={signingIn}
+            externalError={authError}
+            onGoogleSignIn={handleAdminSignIn}
+            onSignOut={handleSignOut}
+            onVerifiedRefresh={handleVerifiedRefresh}
+            onBackToForm={() => {
+              clearAdminFromUrl();
+              setPublicView('submit');
+            }}
+          />
         )}
       </main>
 
       {previewReport && (
         <ReportPrintPreview
           report={previewReport}
-          isAdmin={false}
+          isAdmin={isAdmin}
           onClose={() => setPreviewReport(null)}
+          onReviewAction={isAdmin ? handleReviewAction : undefined}
         />
       )}
 

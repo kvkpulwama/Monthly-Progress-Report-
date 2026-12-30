@@ -35,6 +35,7 @@ interface DashboardViewProps {
   onOpenForm: (year?: number, month?: number) => void;
   onPreviewReport: (report: MonthlyReport) => void;
   onGoToReminders: () => void;
+  publicDashboard?: boolean;
 }
 
 function StatusText({ status }: { status: string }) {
@@ -85,7 +86,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenForm,
   onPreviewReport,
   onGoToReminders,
+  publicDashboard = false,
 }) => {
+  const showFullTracking = isAdmin || publicDashboard;
   const periodKey = formatPeriodKey(year, month);
   const periodLabel = formatPeriodLabel(year, month);
 
@@ -123,7 +126,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [submittedPeriodReports]);
 
   const complianceRows = useMemo(() => {
-    if (!isAdmin) return [];
+    if (!showFullTracking) return [];
     const byEmail = new Map<string, MonthlyReport>();
     const byName = new Map<string, MonthlyReport>();
     for (const r of periodReports) {
@@ -132,17 +135,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
 
     const matchedReportIds = new Set<string>();
-    const rosterRows = activeScientists.map((s) => {
-      const rep = byEmail.get(s.email.toLowerCase()) || byName.get(s.name.trim().toLowerCase()) || null;
-      if (rep) matchedReportIds.add(rep.id);
-      return {
-        key: s.id,
-        name: s.name,
-        email: s.email,
-        discipline: s.discipline,
-        report: rep,
-      };
-    });
+    const rosterRows = isAdmin
+      ? activeScientists.map((s) => {
+          const rep = byEmail.get(s.email.toLowerCase()) || byName.get(s.name.trim().toLowerCase()) || null;
+          if (rep) matchedReportIds.add(rep.id);
+          return {
+            key: s.id,
+            name: s.name,
+            email: s.email,
+            discipline: s.discipline,
+            report: rep,
+          };
+        })
+      : [];
 
     // Include any submitter not yet matched to the roster
     for (const r of periodReports) {
@@ -150,14 +155,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         rosterRows.push({
           key: r.id,
           name: r.scientistName,
-          email: r.ownerEmail || 'No email provided',
+          email: isAdmin ? r.ownerEmail || 'No email provided' : '',
           discipline: r.discipline,
           report: r,
         });
       }
     }
     return rosterRows;
-  }, [isAdmin, activeScientists, periodReports]);
+  }, [showFullTracking, isAdmin, activeScientists, periodReports]);
 
   const pendingCount = complianceRows.filter(
     (row) => !row.report || row.report.status === 'draft' || row.report.status === 'returned'
@@ -191,12 +196,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#e2e5e2]">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-[#151b18]">
-            {isAdmin ? `Submission Tracking — ${periodLabel}` : `My Progress Reports — ${year}`}
+            {showFullTracking ? `Submission Tracking — ${periodLabel}` : `My Progress Reports — ${year}`}
           </h1>
           <p className="text-xs text-[#535e58] mt-0.5">
             {isAdmin
               ? `${submittedCount} of ${totalExpected || 0} scientists submitted · ${pendingCount} pending for ${periodLabel}`
-              : `Viewing monthly submissions and annual summary for ${year}`}
+              : showFullTracking
+                ? `${submittedCount} report${submittedCount === 1 ? '' : 's'} submitted for ${periodLabel} · Live updated automatically`
+                : `Viewing monthly submissions and annual summary for ${year}`}
           </p>
         </div>
 
@@ -267,15 +274,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-[#e2e5e2] rounded-lg p-4">
           <div className="text-xs text-[#535e58]">
-            {isAdmin ? 'Submissions Received' : 'My Reports (This Year)'}
+            {isAdmin ? 'Submissions Received' : showFullTracking ? 'Reports Submitted' : 'My Reports (This Year)'}
           </div>
           <div className="text-2xl font-semibold font-mono tabular-nums text-[#151b18] mt-1">
             {isAdmin
               ? `${submittedCount}/${totalExpected || 0}`
-              : `${yearReports.filter((r) => r.status === 'submitted' || r.status === 'reviewed').length}/12`}
+              : showFullTracking
+                ? submittedCount
+                : `${yearReports.filter((r) => r.status === 'submitted' || r.status === 'reviewed').length}/12`}
           </div>
           <div className="text-xs text-[#6b756f] mt-1">
-            {isAdmin ? `${periodLabel}` : `Year ${year}`}
+            {showFullTracking ? `${periodLabel}` : `Year ${year}`}
           </div>
         </div>
         <div className="bg-white border border-[#e2e5e2] rounded-lg p-4">
@@ -356,8 +365,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Compliance Matrix (Admin) or Monthly Grid (Scientist) */}
-      {isAdmin ? (
+      {/* Compliance Matrix (Admin / Live Public Dashboard) or Monthly Grid */}
+      {showFullTracking ? (
         <div className="bg-white border border-[#e2e5e2] rounded-lg overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-[#e2e5e2]">
             <div>
@@ -365,12 +374,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 Scientist Submission Status — {periodLabel}
               </h2>
               <p className="text-xs text-[#535e58]">
-                Review submitted reports or return them for revision
+                {isAdmin
+                  ? 'Review submitted reports or return them for revision'
+                  : 'Submitted reports reflect automatically on the Dashboard, Consolidated Report, and Archive'}
               </p>
             </div>
             <button
               type="button"
-              onClick={() => exportReportsToExcel(yearReports, scientists, `Year_${year}`)}
+              onClick={() => exportReportsToExcel(yearReports, isAdmin ? scientists : [], `Year_${year}`)}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-[#14532d] hover:underline whitespace-nowrap cursor-pointer"
             >
               Export full {year} workbook <ArrowRight className="w-3.5 h-3.5" />
@@ -379,14 +390,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {complianceRows.length === 0 ? (
             <div className="p-8 text-center">
               <p className="text-sm text-[#535e58]">
-                No scientists added to the roster and no reports submitted for {periodLabel} yet.
+                No reports submitted for {periodLabel} yet.
               </p>
               <button
                 type="button"
                 onClick={() => onOpenForm(year, month)}
                 className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-[#14532d] text-white rounded-md hover:bg-[#0f3f22] cursor-pointer"
               >
-                Submit a Test Report
+                {isAdmin ? 'Submit a Test Report' : `Submit ${MONTHS[month - 1]} Report`}
               </button>
             </div>
           ) : (
@@ -407,7 +418,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <tr key={row.key} className="hover:bg-[#fafbfa]">
                       <td className="py-2.5 px-4">
                         <div className="text-sm font-medium text-[#151b18]">{row.name}</div>
-                        <div className="text-xs text-[#6b756f]">{row.email}</div>
+                        {isAdmin && row.email && (
+                          <div className="text-xs text-[#6b756f]">{row.email}</div>
+                        )}
                       </td>
                       <td className="py-2.5 px-4 text-xs text-[#535e58]">{row.discipline}</td>
                       <td className="py-2.5 px-4">
@@ -426,9 +439,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             onClick={() => onPreviewReport(row.report!)}
                             className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium border border-[#d5dad5] bg-white rounded hover:bg-[#f2f4f2] text-[#151b18] whitespace-nowrap cursor-pointer"
                           >
-                            <Eye className="w-3.5 h-3.5" /> View / Review
+                            <Eye className="w-3.5 h-3.5" /> {isAdmin ? 'View / Review' : 'View Report'}
                           </button>
-                        ) : (
+                        ) : isAdmin ? (
                           <button
                             type="button"
                             onClick={onGoToReminders}
@@ -436,6 +449,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           >
                             Send reminder
                           </button>
+                        ) : (
+                          <span className="text-xs text-[#8b948e]">—</span>
                         )}
                       </td>
                     </tr>

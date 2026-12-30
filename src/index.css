@@ -24,10 +24,19 @@
 }
 
 /* Official KVK Pulwama MPR Print Layout */
+@page {
+  size: A4 landscape;
+  margin: 8mm;
+}
+
 @media print {
+  html,
   body {
     background: #ffffff !important;
     color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
   }
   .no-print {
     display: none !important;
@@ -41,11 +50,24 @@
     padding: 0 !important;
     margin: 0 !important;
     max-width: 100% !important;
+    width: 100% !important;
   }
-  table {
+  .print-sheet .overflow-x-auto {
+    overflow: visible !important;
+  }
+  .print-sheet table {
     page-break-inside: auto;
     border-collapse: collapse !important;
     width: 100% !important;
+    min-width: 0 !important;
+    table-layout: auto !important;
+  }
+  .print-sheet th,
+  .print-sheet td {
+    font-size: 7.5px !important;
+    line-height: 1.2 !important;
+    padding: 2px 3px !important;
+    word-break: break-word !important;
   }
   tr {
     page-break-inside: avoid;
@@ -67,4 +89,3 @@
     break-inside: avoid;
   }
 }
-

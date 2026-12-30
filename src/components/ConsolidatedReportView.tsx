@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Printer,
   FileSpreadsheet,
+  FileDown,
   FileText,
   Users,
   Calendar,
@@ -24,6 +25,7 @@ import {
   toNonNegInt,
 } from '../lib/mprHelpers';
 import { exportReportsToExcel } from '../lib/exporters';
+import { exportConsolidatedReportToPdf } from '../lib/pdfExporter';
 
 interface ConsolidatedReportViewProps {
   reports: MonthlyReport[];
@@ -182,6 +184,7 @@ export const ConsolidatedReportView: React.FC<ConsolidatedReportViewProps> = ({
   const [letterDate, setLetterDate] = useState(todaySlash());
   const [headName, setHeadName] = useState('(Dr. Zaffar Afroz Badri)');
   const [headTitle, setHeadTitle] = useState('Prof. & Head, KVK/ETC Malangpora Pulwama');
+  const [generatingPdf, setGeneratingPdf] = useState(false);
 
   const periodTitle = fullYearMode
     ? `Year ${year} (Consolidated)`
@@ -701,6 +704,27 @@ export const ConsolidatedReportView: React.FC<ConsolidatedReportViewProps> = ({
     );
   };
 
+  const handleDownloadPdf = () => {
+    if (periodReports.length === 0 || generatingPdf) return;
+    setGeneratingPdf(true);
+    window.setTimeout(() => {
+      try {
+        exportConsolidatedReportToPdf({
+          reports: periodReports,
+          periodTitle,
+          fileName: `KVK_Pulwama_Consolidated_MPR_${fullYearMode ? year : `${year}_${String(month).padStart(2, '0')}`}`,
+          showCoverLetter,
+          letterRef,
+          letterDate,
+          headName,
+          headTitle,
+        });
+      } finally {
+        setGeneratingPdf(false);
+      }
+    }, 30);
+  };
+
   return (
     <div className="space-y-5 pb-12">
       {/* Control Toolbar (hidden when printing) */}
@@ -733,10 +757,19 @@ export const ConsolidatedReportView: React.FC<ConsolidatedReportViewProps> = ({
               type="button"
               onClick={() => window.print()}
               disabled={periodReports.length === 0}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#14532d] text-white rounded-md hover:bg-[#0f3f22] disabled:opacity-45 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-white border border-[#d5dad5] text-[#151b18] rounded-md hover:bg-[#f2f4f2] disabled:opacity-45 whitespace-nowrap cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
-              Print / Save Official PDF
+              Print
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={periodReports.length === 0 || generatingPdf}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#14532d] text-white rounded-md hover:bg-[#0f3f22] disabled:opacity-45 whitespace-nowrap cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              {generatingPdf ? 'Generating PDF...' : 'Download Official PDF (Fit A4)'}
             </button>
           </div>
         </div>
