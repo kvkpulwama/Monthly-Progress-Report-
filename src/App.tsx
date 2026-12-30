@@ -34,6 +34,7 @@ import {
   FilePlus2,
   BookOpen,
   ExternalLink,
+  Layers,
 } from 'lucide-react';
 import {
   auth,
@@ -68,9 +69,31 @@ import { RemindersView } from './components/RemindersView';
 import { ScientistsView } from './components/ScientistsView';
 import { ReportPrintPreview } from './components/ReportPrintPreview';
 import { ReportFormatView } from './components/ReportFormatView';
+import { ConsolidatedReportView } from './components/ConsolidatedReportView';
 
 type PublicView = 'submit' | 'format' | 'admin';
-type AdminTab = 'dashboard' | 'archive' | 'reminders' | 'scientists' | 'form';
+type AdminTab = 'dashboard' | 'consolidated' | 'archive' | 'reminders' | 'scientists' | 'form';
+
+function isAdminUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  const hash = window.location.hash.toLowerCase();
+  const path = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+  const params = new URLSearchParams(window.location.search);
+  return hash === '#admin' || path === '/admin' || params.has('admin');
+}
+
+function clearAdminFromUrl(): void {
+  if (typeof window === 'undefined') return;
+  const params = new URLSearchParams(window.location.search);
+  params.delete('admin');
+  const qs = params.toString();
+  const path =
+    window.location.pathname.toLowerCase().replace(/\/+$/, '') === '/admin'
+      ? '/'
+      : window.location.pathname;
+  const nextUrl = `${path}${qs ? `?${qs}` : ''}`;
+  window.history.replaceState(null, '', nextUrl);
+}
 
 function MainPortal() {
   const [authReady, setAuthReady] = useState(false);
@@ -79,7 +102,10 @@ function MainPortal() {
   const [signingIn, setSigningIn] = useState(false);
 
   // Simple top-level window navigation (no Google login required to submit or view format!)
-  const [publicView, setPublicView] = useState<PublicView>('submit');
+  // Admin sign-in is hidden from public navigation and accessed directly via #admin, ?admin, or /admin.
+  const [publicView, setPublicView] = useState<PublicView>(() =>
+    isAdminUrl() ? 'admin' : 'submit'
+  );
   const [adminTab, setAdminTab] = useState<AdminTab>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -128,7 +154,18 @@ function MainPortal() {
       setUser(nextUser);
       setAuthReady(true);
     });
-    return unsub;
+    const onUrlChange = () => {
+      if (isAdminUrl()) {
+        setPublicView('admin');
+      }
+    };
+    window.addEventListener('hashchange', onUrlChange);
+    window.addEventListener('popstate', onUrlChange);
+    return () => {
+      unsub();
+      window.removeEventListener('hashchange', onUrlChange);
+      window.removeEventListener('popstate', onUrlChange);
+    };
   }, []);
 
   const loadAdminData = useCallback(async () => {
@@ -198,6 +235,7 @@ function MainPortal() {
 
   const handleSignOut = async () => {
     await signOut(auth);
+    clearAdminFromUrl();
     setPublicView('submit');
   };
 
@@ -417,6 +455,7 @@ function MainPortal() {
   if (publicView === 'admin' && isAdmin) {
     const adminNavItems: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard }> = [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { id: 'consolidated', label: 'Consolidated Report', icon: Layers },
       { id: 'archive', label: 'Year/Month Archive', icon: Archive },
       { id: 'reminders', label: 'Email Reminders', icon: Mail },
       { id: 'scientists', label: 'Scientist Roster', icon: Users },
@@ -559,6 +598,18 @@ function MainPortal() {
                 onPreviewReport={setPreviewReport}
                 onGoToReminders={() => setAdminTab('reminders')}
               />
+            ) : adminTab === 'consolidated' ? (
+              <ConsolidatedReportView
+                reports={reports}
+                year={selectedYear}
+                month={selectedMonth}
+                availableYears={availableYears}
+                onChangePeriod={(y, m) => {
+                  setSelectedYear(y);
+                  setSelectedMonth(m);
+                }}
+                onPreviewReport={setPreviewReport}
+              />
             ) : adminTab === 'archive' ? (
               <ArchiveView
                 reports={reports}
@@ -692,18 +743,16 @@ function MainPortal() {
             </button>
           </nav>
 
-          <button
-            type="button"
-            onClick={() => setPublicView('admin')}
-            className={`group inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-md border transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:translate-y-0 ${
-              publicView === 'admin'
-                ? 'bg-[#fef3c7] text-[#78350f] border-[#fde68a] shadow-[0_3px_12px_rgba(0,0,0,0.24)] hover:bg-[#fde68a] hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.28)]'
-                : 'bg-[#0a2a16]/75 text-white border-white/30 backdrop-blur-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] hover:bg-white hover:text-[#14532d] hover:border-white hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.26)]'
-            }`}
-          >
-            <Lock className="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:scale-110" />
-            <span>Admin</span>
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setPublicView('admin')}
+              className="group inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-md border transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:translate-y-0 bg-[#fef3c7] text-[#78350f] border-[#fde68a] shadow-[0_3px_12px_rgba(0,0,0,0.24)] hover:bg-[#fde68a] hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.28)]"
+            >
+              <Lock className="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:scale-110" />
+              <span>Admin</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -805,7 +854,7 @@ function MainPortal() {
             </div>
             {user && !isAdmin && (
               <div className="text-xs text-[#92400e] bg-[#fffbeb] border border-[#f59e0b]/40 rounded-md px-3 py-2.5">
-                Signed in as <strong>{user.email}</strong>, which does not have coordinator access. Please sign in with <strong>pcpulwama@gmail.com</strong>.
+                Signed in as <strong>{user.email}</strong>, which does not have coordinator access. Please sign in with the authorized Programme Coordinator account.
               </div>
             )}
             {authError && (
@@ -821,6 +870,16 @@ function MainPortal() {
                 className="w-full py-2.5 px-4 text-sm font-semibold bg-[#14532d] text-white rounded-md hover:bg-[#0f3f22] disabled:opacity-50 cursor-pointer"
               >
                 {signingIn ? 'Signing in...' : 'Sign in with Coordinator Google Account'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearAdminFromUrl();
+                  setPublicView('submit');
+                }}
+                className="w-full py-2 px-4 text-xs font-medium border border-[#d5dad5] rounded-md text-[#535e58] hover:bg-[#f4f6f4] cursor-pointer"
+              >
+                Back to Report Form
               </button>
               {user && !isAdmin && (
                 <button
