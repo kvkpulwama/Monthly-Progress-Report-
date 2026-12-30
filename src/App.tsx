@@ -631,6 +631,11 @@ function MainPortal() {
                 onOpenForm={() => setAdminTab('form')}
                 onPreviewReport={setPreviewReport}
                 onGoToReminders={() => setAdminTab('reminders')}
+                onNavigate={(view) => {
+                  if (view === 'consolidated') setAdminTab('consolidated');
+                  else if (view === 'archive') setAdminTab('archive');
+                  else if (view === 'submit') setAdminTab('form');
+                }}
               />
             ) : adminTab === 'consolidated' ? (
               <ConsolidatedReportView
@@ -947,6 +952,7 @@ function MainPortal() {
                 setPublicView('admin');
                 setAdminTab('reminders');
               }}
+              onNavigate={(view) => setPublicView(view)}
             />
           )
         ) : publicView === 'consolidated' ? (
